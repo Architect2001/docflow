@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>心理测评工具箱</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+<script>
+tailwind.config={theme:{extend:{colors:{surface:{DEFAULT:'#0f1011','2':'#191a1b'},accent:'#5e6ad2',accentHover:'#828fff',txt:'#f7f8f8',txt2:'#d0d6e0',txt3:'#8a8f98',txt4:'#62666d',green:'#27a644'}}}}
+</script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Inter',system-ui,sans-serif;background:#0a0b0c;color:#d0d6e0;font-feature-settings:'cv01','ss03';-webkit-font-smoothing:antialiased;line-height:1.6}
+.card{background:rgba(255,255,255,0.025);border:1px solid rgba(255,255,255,0.07);border-radius:10px;padding:20px;transition:border-color .2s}
+.card:hover{border-color:rgba(255,255,255,0.12)}
+.btn{background:#5e6ad2;color:#fff;border:none;border-radius:6px;padding:8px 20px;font-weight:500;cursor:pointer;font-size:14px;transition:background .2s}
+.btn:hover{background:#7170ff}
+.btn-ghost{background:rgba(255,255,255,0.03);color:#d0d6e0;border:1px solid rgba(255,255,255,0.08);border-radius:6px;padding:8px 20px;font-weight:500;cursor:pointer;font-size:14px;transition:all .2s}
+.btn-ghost:hover{background:rgba(255,255,255,0.06)}
+.tag{display:inline-block;background:rgba(255,255,255,0.04);color:#8a8f98;border:1px solid rgba(255,255,255,0.06);border-radius:20px;padding:3px 12px;font-size:11px;font-weight:500}
+
+/* Card-click options (CC pattern) */
+.opt-row{display:flex;gap:8px;flex-wrap:wrap}
+.opt-card{flex:1;min-width:70px;padding:12px 8px;text-align:center;border:1px solid rgba(255,255,255,0.08);border-radius:8px;cursor:pointer;font-size:14px;font-weight:500;transition:all .15s;background:rgba(255,255,255,0.02);color:#8a8f98}
+.opt-card:hover{border-color:rgba(94,106,210,0.4);background:rgba(94,106,210,0.06);color:#d0d6e0}
+.opt-card.sel{border-color:#5e6ad2;background:rgba(94,106,210,0.15);color:#f7f8f8;box-shadow:0 0 0 2px rgba(94,106,210,0.2)}
+.opt-card .opt-num{font-size:18px;font-weight:700;display:block;margin-bottom:2px}
+.opt-card .opt-label{font-size:11px;opacity:0.65}
+
+/* Nav dots (CC pattern) */
+.nav-dots{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:16px 0}
+.nav-dot{width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,0.08);cursor:pointer;transition:all .15s;flex-shrink:0}
+.nav-dot.answered{background:#5e6ad2}
+.nav-dot.current{background:#5e6ad2;box-shadow:0 0 0 3px rgba(94,106,210,0.3);transform:scale(1.3)}
+.nav-dot:hover:not(.current){background:rgba(255,255,255,0.2)}
+
+/* Progress bar */
+.progress{height:3px;border-radius:2px;background:rgba(255,255,255,0.06);overflow:hidden}
+.progress-bar{height:100%;background:#5e6ad2;transition:width .4s ease}
+
+/* Resume modal (CC pattern) */
+.modal-overlay{position:fixed;inset:0;background:rgba(10,11,12,0.7);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;z-index:100;padding:20px}
+.modal-box{background:#191a1b;border:1px solid rgba(255,255,255,0.08);border-radius:12px;padding:32px;max-width:400px;width:100%;text-align:center}
+.modal-box h3{font-size:18px;color:#f7f8f8;margin-bottom:8px}
+.modal-box p{color:#8a8f98;font-size:14px;margin-bottom:20px;line-height:1.5}
+
+.page{display:none}
+.page.active{display:block}
+@media print{
+  body{background:#fff!important;color:#000!important}
+  nav,footer,.btn-ghost,.btn,.opt-card,.nav-dots,.progress-wrap,.modal-overlay,#a-box,#assessment,#questionnaire-page{display:none!important}
+  .card{border:1px solid #ccc!important;background:#fff!important;break-inside:avoid}
+  .card *{color:#222!important}
+  #result-page{display:block!important}
+  #r-interp p,#r-desc-content div,.card p,.card span,.card h3,.card h4{color:#222!important}
+  #r-title{color:#000!important}
+  canvas{max-width:100%}
+}
+</style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+<!-- NAV -->
+<nav class="fixed top-0 w-full z-50" style="background:rgba(10,11,12,0.88);backdrop-filter:blur(12px);border-bottom:1px solid rgba(255,255,255,0.05)">
+  <div class="max-w-6xl mx-auto px-5 h-12 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <a href="/docs" style="color:#62666d;font-size:13px;text-decoration:none;font-family:'Inter',system-ui,sans-serif;">← 文档库</a>
+      <span style="color:rgba(255,255,255,0.08);font-size:11px;">|</span>
+      <span class="text-base font-semibold" style="color:#f7f8f8">心理测评工具箱</span>
+    </div>
+    <span class="text-xs" style="color:#62666d">6 个国际量表</span>
+  </div>
+</nav>
+
+<main class="flex-grow pt-16 pb-16">
+
+<!-- ===== HOME ===== -->
+<div id="home" class="page active">
+  <div class="max-w-4xl mx-auto px-5">
+    <div class="text-center py-12">
+      <h1 class="font-semibold mb-3" style="font-size:clamp(1.8rem,4vw,2.6rem);color:#f7f8f8;letter-spacing:-0.03em">
+        量化你的心理世界
+      </h1>
+      <p style="color:#8a8f98;max-width:500px;margin:0 auto 30px;font-size:15px">
+        基于国际权威心理学量表，科学评估认知、人格与元认知
+      </p>
+    </div>
+    <div id="scales-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+  </div>
+</div>
+
+<!-- ===== ASSESSMENT ===== -->
+<div id="assessment" class="page">
+  <div class="max-w-2xl mx-auto px-5 py-6">
+    <button onclick="goHome()" class="text-sm mb-6 inline-flex items-center gap-1 hover:opacity-80" style="color:#8a8f98">← 返回</button>
+    <h2 id="a-title" class="text-xl font-semibold mb-1" style="color:#f7f8f8"></h2>
+    <p id="a-desc" class="text-sm mb-5" style="color:#8a8f98"></p>
+    <div class="progress mb-2"><div id="a-bar" class="progress-bar" style="width:0"></div></div>
+    <div id="a-prog" class="text-xs mb-6" style="color:#62666d"></div>
+    <div id="a-box" class="card mb-5"></div>
+    <div id="a-dots" class="nav-dots"></div>
+    <div class="flex justify-between">
+      <button id="a-prev" onclick="prevQ()" class="btn-ghost" disabled>← 上一题</button>
+      <button id="a-next" onclick="nextQ()" class="btn">下一题 →</button>
+      <button id="a-submit" onclick="submit()" class="btn" style="display:none">查看结果</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== RESULT ===== -->
+<div id="result" class="page">
+  <div class="max-w-4xl mx-auto px-5 py-6">
+    <button onclick="goHome()" class="text-sm mb-6 inline-flex items-center gap-1 hover:opacity-80" style="color:#8a8f98">← 返回首页</button>
+    <div class="text-center mb-10">
+      <div class="w-14 h-14 rounded-full mx-auto mb-3 flex items-center justify-center" style="background:rgba(94,106,210,0.12)">✓</div>
+      <h2 class="text-xl font-semibold mb-1" style="color:#f7f8f8" id="r-title"></h2>
+      <p style="color:#8a8f98;font-size:14px" id="r-desc"></p>
+    </div>
+    <div class="card mb-5"><h3 class="text-sm font-medium uppercase mb-4" style="color:#62666d">得分概览</h3><div id="r-scores" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div></div>
+    <div class="card mb-5" id="r-chart-wrap" style="display:none"><h3 class="text-sm font-medium uppercase mb-4" style="color:#62666d">维度对比</h3><div class="flex justify-center"><canvas id="r-chart" width="320" height="280"></canvas></div></div>
+    <div class="card mb-5" id="r-desc-wrap" style="display:none"><h3 class="text-sm font-medium uppercase mb-4" style="color:#62666d">维度分析</h3><div id="r-desc-content"></div></div>
+    <div class="card mb-5"><h3 class="text-sm font-medium uppercase mb-4" style="color:#62666d">分数解读</h3><div id="r-interp"></div></div>
+    <div class="flex justify-center gap-3 mt-6">
+      <button onclick="retake()" class="btn">重新测试</button>
+      <button onclick="dl()" class="btn-ghost">下载报告</button>
+    </div>
+  </div>
+</div>
+
+</main>
+<footer class="border-t border-white/5 py-5"><div class="text-center text-xs" style="color:#62666d">基于公开学术量表 · 数据仅在本地处理 · 不作为临床诊断依据 · <span style="color:#16a34a"><img src="data:image/png;base64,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" style="width:80px;height:80px;vertical-align:middle;border-radius:4px"> managed by Hermes</span></div></footer>
+
+<script>
+// ==================== ALL SCALES ====================
+const SCALES = {
+  mai: {
+    name:"元认知意识量表 (MAI)", author:"Schraw & Dennison 1994", items:52, time:"~12分钟",
+    desc:"评估你对自己思维过程的了解和调控能力。",
+    tags:["元认知","学习","认知监控"],
+    dims:[
+      {id:"DK",label:"陈述性知识",parent:"认知知识",color:"#7170ff"},
+      {id:"PK",label:"程序性知识",parent:"认知知识",color:"#828fff"},
+      {id:"CK",label:"条件性知识",parent:"认知知识",color:"#939fff"},
+      {id:"PL",label:"计划",parent:"认知调节",color:"#5e6ad2"},
+      {id:"IM",label:"信息管理",parent:"认知调节",color:"#4e5ac2"},
+      {id:"MO",label:"监控",parent:"认知调节",color:"#3e4ab2"},
+      {id:"DB",label:"调试",parent:"认知调节",color:"#5ea0d2"},
+      {id:"EV",label:"评估",parent:"认知调节",color:"#4e90c2"}
+    ],
+    parents:["认知知识","认知调节"],
+    parentMax:{"认知知识":85,"认知调节":175},
+    parentIdx:{},
+    questions:[
+      {n:1,t:"我清楚自己的智力优势和劣势。",d:"DK"},{n:2,t:"我知道什么样的信息对我来说最重要。",d:"DK"},{n:3,t:"我善于组织信息。",d:"DK"},{n:4,t:"我知道对方期望我学到什么。",d:"DK"},{n:5,t:"我对自己的记忆力有信心。",d:"DK"},{n:6,t:"我能控制自己学得有多好。",d:"DK"},{n:7,t:"我能准确判断自己是否真正理解了一个内容。",d:"DK"},{n:8,t:"对感兴趣的话题我会学得更好。",d:"DK"},{n:9,t:"我会尝试使用过去证明有效的策略。",d:"PK"},{n:10,t:"我使用每个学习策略时都有明确的目的。",d:"PK"},{n:11,t:"我清楚自己在学习时用了哪些策略。",d:"PK"},{n:12,t:"我发现自己会自动使用一些有用的学习策略。",d:"PK"},{n:13,t:"对主题有一定了解时我学得最好。",d:"CK"},{n:14,t:"我会根据不同情境使用不同的学习策略。",d:"CK"},{n:15,t:"我能够在需要的时候激励自己学习。",d:"CK"},{n:16,t:"我会用自己的优势来弥补学习上的不足。",d:"CK"},{n:17,t:"我知道每种策略在什么时候使用最有效。",d:"CK"},{n:18,t:"我会控制学习节奏以确保有足够时间。",d:"PL"},{n:19,t:"开始学习前，我会想清楚自己真正需要学什么。",d:"PL"},{n:20,t:"我会在开始任务前设定具体目标。",d:"PL"},{n:21,t:"开始前我会就学习材料向自己提问。",d:"PL"},{n:22,t:"我会思考多种解决问题的方法并选择最好的。",d:"PL"},{n:23,t:"开始任务前我会仔细阅读说明。",d:"PL"},{n:24,t:"我会合理安排时间以达到学习目标。",d:"PL"},{n:25,t:"我关注整体意义而非具体细节。",d:"IM"},{n:26,t:"我会把注意力集中在重要信息上。",d:"IM"},{n:27,t:"我会自己举例子来让信息更有意义。",d:"IM"},{n:28,t:"我会尝试用自己的话来转述新信息。",d:"IM"},{n:29,t:"我会利用文本的组织结构来帮助学习。",d:"IM"},{n:30,t:"我会问自己阅读的内容与已知知识有什么关联。",d:"IM"},{n:31,t:"我会把学习任务拆分成更小的步骤。",d:"IM"},{n:32,t:"我关注意义和重要性，而不只是事实本身。",d:"IM"},{n:33,t:"学习时我会画图或图表来帮助理解。",d:"IM"},{n:34,t:"解决问题后我会问自己是否考虑了所有选项。",d:"IM"},{n:35,t:"我会定期问自己是否达到了学习目标。",d:"MO"},{n:36,t:"在给出答案前我会考虑几种不同的方案。",d:"MO"},{n:37,t:"我会定期复习以帮助理解重要关系。",d:"MO"},{n:38,t:"学习时我会分析所用策略的有效性。",d:"MO"},{n:39,t:"我发现自己会定期停下来检查是否理解了内容。",d:"MO"},{n:40,t:"我会在学习过程中检查自己的理解是否正确。",d:"MO"},{n:41,t:"完成任务后我会回顾目标达成程度。",d:"MO"},{n:42,t:"不理解时会向他人求助。",d:"DB"},{n:43,t:"发现策略不奏效时我会改变方法。",d:"DB"},{n:44,t:"感到困惑时会重新审视自己的假设。",d:"DB"},{n:45,t:"遇到不清楚的信息时会停下来反复阅读。",d:"DB"},{n:46,t:"感到困惑时会放慢速度重新理解。",d:"DB"},{n:47,t:"完成测试后我知道自己考得怎么样。",d:"EV"},{n:48,t:"完成任务后我会问自己是否有更简单的方法。",d:"EV"},{n:49,t:"完成学习后我会总结学到了什么。",d:"EV"},{n:50,t:"完成后我会评估自己是否学到了尽可能多的内容。",d:"EV"},{n:51,t:"我会回顾自己的表现来找出可以改进的地方。",d:"EV"},{n:52,t:"我会评估自己目标达成的程度。",d:"EV"}
+    ],
+    norms:{"DK":{m:30,s:6},"PK":{m:15,s:3},"CK":{m:19,s:4},"PL":{m:26,s:5},"IM":{m:36,s:7},"MO":{m:25,s:5},"DB":{m:18,s:4},"EV":{m:21,s:5}},
+    interp:(scores,norms)=>{
+      const total=Object.values(scores).reduce((a,b)=>a+b,0);
+      let t=`<p style="color:#d0d6e0;margin-bottom:12px">总分 <strong style="color:#f7f8f8">${total}</strong> / 260。MAI 测量两个核心维度：</p>`;
+      t+=`<p style="color:#8a8f98;font-size:14px">认知知识（<strong>${scores.DK+scores.PK+scores.CK}</strong>/85）：你对自身认知特点的了解程度。高分意味着你清楚自己的学习风格和策略库。</p>`;
+      t+=`<p style="color:#8a8f98;font-size:14px;margin-top:4px">认知调节（<strong>${scores.PL+scores.IM+scores.MO+scores.DB+scores.EV}</strong>/175）：你在实际学习中运用策略、监控进度和调整方法的能力。</p>`;
+      return t;
+    },
+    tips:{
+      "DK":"做学习日志：记录每次学习后的感受——什么内容容易？什么觉得困难？识别自己的认知特点。",
+      "PK":"建立策略清单：列出自己常用的学习方法，标注适用场景和效果，定期回顾。",
+      "CK":"做策略反思：遇到新任务时，先问自己'上次类似任务用了什么方法？这次适用吗？'",
+      "PL":"学习前花5分钟做计划：目标是什么？需要多长时间？先做什么后做什么？写下来再开始。",
+      "IM":"尝试费曼学习法：把学到的内容用最简单的话讲给别人听，能讲清楚才算真懂。",
+      "MO":"使用'三问检查法'：我理解了吗？跟已知有联系吗？能复述出来吗？",
+      "DB":"建立'困惑日志'：遇到不理解处立即标注，分析原因，然后换一种方式理解。",
+      "EV":"学习结束后做3分钟复盘：今天学到了什么？方法有效吗？下次哪里可以改进？"
+    }
+  },
+
+  scc: {
+    name:"自我概念清晰度量表 (SCC)", author:"Campbell et al. 1996", items:12, time:"~3分钟",
+    desc:"测量你对自己的认知是否稳定、一致、清晰。高分意味着你对自己有明确而稳定的认识。",
+    tags:["自我认知","人格","身份"],
+    dims:[{id:"SCC",label:"自我概念清晰度",parent:"总分",color:"#7170ff"}],
+    parents:["总分"],
+    parentMax:{"总分":60},
+    parentIdx:{"总分":["SCC"]},
+    questions:[
+      {n:1,t:"我对自己的看法经常相互冲突。",d:"SCC",r:true},{n:2,t:"我对自己的看法似乎经常改变。",d:"SCC",r:true},{n:3,t:"我在不同时间对自己的看法保持一致。",d:"SCC",r:false},{n:4,t:"我对自己是什么样的人有清晰的认识。",d:"SCC",r:false},{n:5,t:"今天我对自己的一种看法可能与昨天完全不同。",d:"SCC",r:true},{n:6,t:"我对自己的信念似乎经常变化。",d:"SCC",r:true},{n:7,t:"我花了很多时间来弄清楚自己到底是谁。",d:"SCC",r:true},{n:8,t:"我对自己是谁有一个明确而稳定的感觉。",d:"SCC",r:false},{n:9,t:"我对自己的描述在不同场合保持一致。",d:"SCC",r:false},{n:10,t:"我对自己的感觉经常相互矛盾。",d:"SCC",r:true},{n:11,t:"即使我想改变，我也清楚自己基本上是什么样的人。",d:"SCC",r:false},{n:12,t:"我很难确定自己真正相信什么。",d:"SCC",r:true}
+    ],
+    norms:{"SCC":{m:38,s:9}},
+    interp:(scores)=>{
+      const s=scores.SCC;
+      let lvl=s>50?"非常高":s>42?"较高":s>33?"中等":s>25?"较低":"很低";
+      return `<p style="color:#d0d6e0;margin-bottom:10px">你的自我概念清晰度为 <strong style="color:#f7f8f8">${lvl}</strong>（${s}/60）。</p><p style="color:#8a8f98;font-size:14px">高分意味着你对自己的认识稳定而一致，不容易受外界影响而动摇。低分则表明你正在经历身份探索期，或对自己的评价在不同情境下波动较大——这在青年期是完全正常的。</p>`;
+    },
+    tips:{"SCC":"尝试写'自我描述'练习：用10个'我是...'开头的句子描述自己，一周后重新写一次，对比看看哪些是稳定的，哪些在变化。"},
+    scoring:(raw,dim)=>{return raw}
+  },
+
+  ncs: {
+    name:"认知需求量表 (NCS)", author:"Cacioppo & Petty 1982", items:18, time:"~4分钟",
+    desc:"测量你有多享受深入思考。高分者喜欢钻研复杂问题，低分者倾向于避免耗费心力的思考。",
+    tags:["认知风格","思维","动机"],
+    dims:[{id:"NCS",label:"认知需求",parent:"总分",color:"#5e6ad2"}],
+    parents:["总分"],
+    parentMax:{"总分":90},
+    parentIdx:{"总分":["NCS"]},
+    questions:[
+      {n:1,t:"我更喜欢复杂而非简单的问题。",d:"NCS"},{n:2,t:"我喜欢负责处理需要大量思考的情境。",d:"NCS"},{n:3,t:"思考不是让我感到享受的事情。",d:"NCS",r:true},{n:4,t:"我宁愿做不需要太多思考的事情，也不愿做一定会挑战我思维能力的事情。",d:"NCS",r:true},{n:5,t:"我会尽量避免那些可能需要深入思考的情境。",d:"NCS",r:true},{n:6,t:"我从长时间专注的思考中获得满足感。",d:"NCS"},{n:7,t:"我只在必要时才会努力思考。",d:"NCS",r:true},{n:8,t:"我更喜欢思考小的、日常的项目，而不是长期的项目。",d:"NCS",r:true},{n:9,t:"我喜欢那些一旦学会就不需要再思考的任务。",d:"NCS",r:true},{n:10,t:"依靠思考来取得成功的想法吸引着我。",d:"NCS"},{n:11,t:"我非常享受需要提出新解决方案的任务。",d:"NCS"},{n:12,t:"学习新的思维方式不太能让我兴奋。",d:"NCS",r:true},{n:13,t:"我喜欢生活中充满需要解的难题。",d:"NCS"},{n:14,t:"抽象思考的想法吸引着我。",d:"NCS"},{n:15,t:"我更喜欢智力上具有挑战性、困难且重要的任务。",d:"NCS"},{n:16,t:"完成一项需要大量脑力劳动的任务后，我感到的是解脱而非满足。",d:"NCS",r:true},{n:17,t:"对我来说，工作是否完成了就够了，我不关心它是如何完成的或为什么会完成。",d:"NCS",r:true},{n:18,t:"即使某个问题没有直接影响我个人，我通常也会深入地思考它。",d:"NCS"}
+    ],
+    norms:{"NCS":{m:60,s:12}},
+    interp:(scores)=>{
+      const s=scores.NCS;
+      let lvl=s>78?"非常高":s>66?"较高":s>54?"中等":s>42?"较低":"很低";
+      return `<p style="color:#d0d6e0;margin-bottom:10px">你的认知需求为 <strong style="color:#f7f8f8">${lvl}</strong>（${s}/90）。</p><p style="color:#8a8f98;font-size:14px">高分者天然享受深度思考，遇到复杂问题会迎难而上，甚至主动寻求智力挑战。低分者更倾向于凭直觉或他人意见做决策，避免不必要的认知消耗——这不是智力差异，而是动机偏好。</p>`;
+    },
+    tips:{"NCS":"如果你得分较高，请保护好你的深度工作时间——每天留出不受干扰的时间段处理需要深度思考的任务。如果你得分较低，可以尝试将复杂任务分解为小块，每完成一块给自己一个小奖励。"}
+  },
+
+  brief: {
+    name:"执行功能行为评定量表 (BRIEF-A)", author:"Roth et al. 2005", items:42, time:"~8分钟",
+    desc:"从行为层面评估你的执行功能——计划、监控、灵活性、情绪控制等认知管理能力。",
+    tags:["执行功能","认知控制","行为"],
+    dims:[
+      {id:"IN",label:"抑制",parent:"行为调节",color:"#7170ff"},{id:"SH",label:"转换",parent:"行为调节",color:"#828fff"},{id:"EC",label:"情绪控制",parent:"行为调节",color:"#939fff"},{id:"SM",label:"自我监控",parent:"行为调节",color:"#a0a8ff"},
+      {id:"INIT",label:"启动",parent:"元认知",color:"#5e6ad2"},{id:"WM",label:"工作记忆",parent:"元认知",color:"#4e5ac2"},{id:"PLAN",label:"计划/组织",parent:"元认知",color:"#3e4ab2"},{id:"TM",label:"任务监控",parent:"元认知",color:"#5ea0d2"},{id:"ORG",label:"材料组织",parent:"元认知",color:"#4e90c2"}
+    ],
+    parents:["行为调节","元认知"],
+    parentMax:{"行为调节":100,"元认知":105},
+    parentIdx:{"行为调节":["IN","SH","EC","SM"],"元认知":["INIT","WM","PLAN","TM","ORG"]},
+    questions:[
+      {n:1,t:"我会不加思考就做出反应。",d:"IN",r:true},{n:2,t:"我在需要切换任务时会感到困难。",d:"SH",r:true},{n:3,t:"我容易因为小事而情绪失控。",d:"EC",r:true},{n:4,t:"我意识不到自己的行为如何影响他人。",d:"SM",r:true},{n:5,t:"开始一项新任务对我来说很困难。",d:"INIT",r:true},{n:6,t:"我在脑子里同时处理几件事时会感到吃力。",d:"WM",r:true},{n:7,t:"我不会提前规划大型任务的步骤。",d:"PLAN",r:true},{n:8,t:"我会忘记检查工作是否有错误。",d:"TM",r:true},{n:9,t:"我的工作空间或材料常常杂乱无章。",d:"ORG",r:true},{n:10,t:"我能在需要的时候保持冷静。",d:"IN"},{n:11,t:"我可以轻松地在不同活动之间切换。",d:"SH"},{n:12,t:"我能控制自己的愤怒情绪。",d:"EC"},{n:13,t:"我会停下来想一想自己的言行是否恰当。",d:"SM"},{n:14,t:"我不需要别人催促就能自己开始任务。",d:"INIT"},{n:15,t:"我能在心里保持信息的同时进行操作。",d:"WM"},{n:16,t:"我为大型任务制定系统性的计划。",d:"PLAN"},{n:17,t:"我会检查自己工作中的错误。",d:"TM"},{n:18,t:"我把东西整理得井井有条。",d:"ORG"},{n:19,t:"我会在意识到自己错了时承认错误。",d:"SM"},{n:20,t:"我会三思而后行。",d:"IN"},{n:21,t:"在任务中途被要求停下来时我能顺畅切换。",d:"SH"},{n:22,t:"我因挫折感而做出过激反应的频率较少。",d:"EC"},{n:23,t:"面对较长的任务，我能从头到尾保持专注。",d:"TM"},{n:24,t:"我立即处理任务而不是拖延。",d:"INIT"},{n:25,t:"我在解决问题时能考虑到所有相关信息。",d:"WM"},{n:26,t:"我提前思考完成任务需要哪些步骤。",d:"PLAN"},{n:27,t:"我在做事之前会冲动地立即行动。",d:"IN",r:true},{n:28,t:"计划中的突发变化会让我感到焦虑。",d:"SH",r:true},{n:29,t:"我很难接受不同于我的观点。",d:"EC",r:true},{n:30,t:"我在任务过程中会分心，忘记自己在做什么。",d:"TM",r:true},{n:31,t:"即使任务很重要，我也迟迟不想开始。",d:"INIT",r:true},{n:32,t:"别人告诉我的一些细节我会很快忘记。",d:"WM",r:true},{n:33,t:"我难以把精力集中在最优先的事情上。",d:"PLAN",r:true},{n:34,t:"别人建议我改进时，我能及时做出调整。",d:"SH"},{n:35,t:"我能保持客观，不把问题情绪化。",d:"EC"},{n:36,t:"我能正确判断需要花多长时间完成一项工作。",d:"PLAN"},{n:37,t:"我在完成任务的过程中会处理意外出现的挑战。",d:"SH"},{n:38,t:"我能保持物品的整齐，需要时找得到。",d:"ORG"},{n:39,t:"我难以在重要的长期任务上取得稳步进展。",d:"TM",r:true},{n:40,t:"我在开始任务前会确保自己准备好了所需的材料。",d:"ORG"},{n:41,t:"我在采取重要决定前会等待时机。",d:"IN"},{n:42,t:"我对自己处理日常事务的能力有信心。",d:"SM"}
+    ],
+    norms:{"IN":{m:18,s:3},"SH":{m:21,s:4},"EC":{m:18,s:3},"SM":{m:15,s:3},"INIT":{m:14,s:3},"WM":{m:15,s:3},"PLAN":{m:18,s:3},"TM":{m:15,s:3},"ORG":{m:15,s:3}},
+    interp:(scores)=>{
+      const br=scores.IN+scores.SH+scores.EC+scores.SM;
+      const mc=scores.INIT+scores.WM+scores.PLAN+scores.TM+scores.ORG;
+      return `<p style="color:#d0d6e0;margin-bottom:10px">行为调节指数 <strong style="color:#f7f8f8">${br}</strong>/100 · 元认知指数 <strong style="color:#f7f8f8">${mc}</strong>/105</p><p style="color:#8a8f98;font-size:14px">BRIEF-A 从行为层面评估执行功能。得分越高表示该领域功能越好。</p>`;
+    },
+    tips:{
+      "IN":"使用'暂停-思考-行动'策略：在做决定前默数3秒。","SH":"练习在不同任务之间设置明确的切换标记。","EC":"情绪激动时做深呼吸（4秒吸-4秒屏-4秒呼）。","SM":"每天结束时花2分钟回顾自己的言行，注意模式。","INIT":"使用'两分钟起步法'：告诉自己只做两分钟，通常就能进入状态。","WM":"使用外部记忆辅助：便签、清单、手机提醒。","PLAN":"每周日晚花10分钟规划下周的优先事项。","TM":"设置定时检查点：每25分钟检查一次进度。","ORG":"每天结束前花3分钟整理工作区域。"
+    }
+  },
+
+  ocean: {
+    name:"大五人格量表 (NEO-60)", author:"Costa & McCrae 1992 · 简版60题", items:60, time:"~12分钟",
+    desc:"测量人格的五个核心维度：开放性、尽责性、外向性、宜人性、神经质。比 MBTI 更受学术认可。",
+    tags:["人格","大五","OCEAN"],
+    dims:[
+      {id:"O",label:"开放性",parent:"总分",color:"#7170ff"},{id:"C",label:"尽责性",parent:"总分",color:"#5e6ad2"},{id:"E",label:"外向性",parent:"总分",color:"#27a644"},{id:"A",label:"宜人性",parent:"总分",color:"#d0a050"},{id:"N",label:"神经质",parent:"总分",color:"#e05555"}
+    ],
+    parents:["总分"],
+    parentMax:{"总分":300},
+    parentIdx:{"总分":["O","C","E","A","N"]},
+    questions:[
+      {n:1,t:"我是聚会中的灵魂人物。",d:"E"},{n:2,t:"我不太关心别人。",d:"A",r:true},{n:3,t:"我总是做好准备。",d:"C"},{n:4,t:"我容易感到压力。",d:"N"},{n:5,t:"我有丰富的词汇量。",d:"O"},{n:6,t:"我不怎么说话。",d:"E",r:true},{n:7,t:"我对人感兴趣。",d:"A"},{n:8,t:"我把自己的东西到处乱放。",d:"C",r:true},{n:9,t:"我大部分时间都很放松。",d:"N",r:true},{n:10,t:"我难以理解抽象的概念。",d:"O",r:true},{n:11,t:"我在人群中感到自在。",d:"E"},{n:12,t:"我有时会侮辱别人。",d:"A",r:true},{n:13,t:"我注意细节。",d:"C"},{n:14,t:"我经常担心一些事情。",d:"N"},{n:15,t:"我有生动的想象力。",d:"O"},{n:16,t:"我更喜欢待在幕后。",d:"E",r:true},{n:17,t:"我同情他人的感受。",d:"A"},{n:18,t:"我做事一团糟。",d:"C",r:true},{n:19,t:"我很少感到忧郁。",d:"N",r:true},{n:20,t:"我对抽象理论不感兴趣。",d:"O",r:true},{n:21,t:"我发起对话没什么困难。",d:"E"},{n:22,t:"我对他人的问题不感兴趣。",d:"A",r:true},{n:23,t:"我会立刻处理家务。",d:"C"},{n:24,t:"我容易心烦意乱。",d:"N"},{n:25,t:"我有出色的想法。",d:"O"},{n:26,t:"我话不多。",d:"E",r:true},{n:27,t:"我有一颗柔软的心。",d:"A"},{n:28,t:"我经常忘记把东西放回原处。",d:"C",r:true},{n:29,t:"我容易情绪波动。",d:"N"},{n:30,t:"我没有很好的想象力。",d:"O",r:true},{n:31,t:"我健谈。",d:"E"},{n:32,t:"我不关心别人的感受。",d:"A",r:true},{n:33,t:"我喜欢秩序。",d:"C"},{n:34,t:"我的情绪变化很频繁。",d:"N"},{n:35,t:"我理解事物的速度很快。",d:"O"},{n:36,t:"我不喜欢引起关注。",d:"E",r:true},{n:37,t:"我花时间陪伴他人。",d:"A"},{n:38,t:"我逃避责任。",d:"C",r:true},{n:39,t:"我经常有情绪波动。",d:"N"},{n:40,t:"我使用有难度的词汇。",d:"O"},{n:41,t:"我不介意成为关注的焦点。",d:"E"},{n:42,t:"我能感受到他人的情绪。",d:"A"},{n:43,t:"我遵守计划安排。",d:"C"},{n:44,t:"我容易变得暴躁。",d:"N"},{n:45,t:"我花时间反思事物。",d:"O"},{n:46,t:"我在陌生人面前很安静。",d:"E",r:true},{n:47,t:"我让他人感到放松。",d:"A"},{n:48,t:"我工作严谨认真。",d:"C"},{n:49,t:"我经常感到忧郁。",d:"N"},{n:50,t:"我充满想法。",d:"O"},{n:51,t:"我主动开始社交活动。",d:"E"},{n:52,t:"我难以信任他人。",d:"A",r:true},{n:53,t:"我一旦开始就会坚持到底。",d:"C"},{n:54,t:"我容易发怒。",d:"N"},{n:55,t:"我喜欢探索新事物。",d:"O"},{n:56,t:"我更愿意一个人待着。",d:"E",r:true},{n:57,t:"我对人温和体贴。",d:"A"},{n:58,t:"我做事没有条理。",d:"C",r:true},{n:59,t:"我紧张不安。",d:"N"},{n:60,t:"我欣赏艺术和自然之美。",d:"O"}
+    ],
+    norms:{"O":{m:38,s:7},"C":{m:40,s:7},"E":{m:36,s:8},"A":{m:40,s:6},"N":{m:32,s:8}},
+    interp:(scores)=>{
+      const dims={"O":"开放性","C":"尽责性","E":"外向性","A":"宜人性","N":"神经质"};
+      const dl={"O":["喜欢新体验、好奇心强、想象力丰富","务实、偏好熟悉、保守"],"C":["有条理、自律、可靠、目标导向","随性、灵活、有时拖延"],"E":["社交型、健谈、精力充沛、热情","内向、独处充电、深思熟虑"],"A":["合作、信任他人、富有同情心","竞争性、怀疑、坦率直接"],"N":["情绪敏感、易焦虑、易压力","情绪稳定、从容、抗压"]};
+      let t=`<p style="color:#d0d6e0;margin-bottom:12px">大五人格不判断好坏——每个维度两端都有适应性优势。</p>`;
+      for(const[k,v]of Object.entries(scores)){
+        const hi=v>norms[k].m;
+        t+=`<p style="color:#8a8f98;font-size:14px;margin-top:6px"><strong style="color:#d0d6e0">${dims[k]} ${v}分</strong> — ${hi?dl[k][0]:dl[k][1]}</p>`;
+      }
+      return t;
+    },
+    tips:{
+      "O":"高分：利用好奇心持续学习新技能。低分：你的稳定性和务实精神是团队的定心丸。","C":"高分：你已经很自律，注意别对自己太苛刻。低分：从建立小习惯开始（如每日1个固定任务）。","E":"高分：社交是你的能量来源。低分：珍惜你的深度思考能力，给自己充足的独处充电时间。","A":"高分：你的合作精神让大家舒服。低分：你的坦率和批判性思维是稀缺品质。","N":"高分：你的情绪觉察力让你更能共情。低分：你的情绪稳定是宝贵的领导力资产。"
+    }
+  },
+
+  mcq: {
+    name:"元认知信念问卷 (MCQ-30)", author:"Wells & Cartwright-Hatton 2004", items:30, time:"~6分钟",
+    desc:"测量你对思维的信念——比如你是否认为担忧是危险的、是否需要控制自己的想法。这些信念直接影响焦虑和抑郁。",
+    tags:["元认知","焦虑","思维信念"],
+    dims:[
+      {id:"CC",label:"认知自信",parent:"元认知信念",color:"#7170ff"},{id:"PB",label:"积极信念",parent:"元认知信念",color:"#5e6ad2"},{id:"CS",label:"认知自我意识",parent:"元认知信念",color:"#27a644"},{id:"NC",label:"不可控与危险",parent:"元认知信念",color:"#e05555"},{id:"CT",label:"控制思想的需要",parent:"元认知信念",color:"#d0a050"}
+    ],
+    parents:["元认知信念"],parentMax:{"元认知信念":150},
+    parentIdx:{"元认知信念":["CC","PB","CS","NC","CT"]},
+    questions:[
+      {n:1,t:"担忧帮助我避免未来的问题。",d:"PB"},{n:2,t:"我的记忆力不好。",d:"CC",r:true},{n:3,t:"我非常关注自己的思维过程。",d:"CS"},{n:4,t:"担忧会让我生病。",d:"NC"},{n:5,t:"当我对某件事担忧时，我的脑子就会不受控制地运转。",d:"NC"},{n:6,t:"我需要对担忧保持警觉才能让生活有序。",d:"PB"},{n:7,t:"我对自己的想法缺乏信心。",d:"CC",r:true},{n:8,t:"我经常注意到自己的思绪。",d:"CS"},{n:9,t:"我的担忧即使存在也是有意义的。",d:"PB"},{n:10,t:"我不能忽视让我担忧的想法。",d:"NC"},{n:11,t:"我时刻注意自己的思维活动。",d:"CS"},{n:12,t:"担忧帮助我解决问题。",d:"PB"},{n:13,t:"我需要控制自己的担忧。",d:"CT"},{n:14,t:"我对自己的记忆缺乏信心。",d:"CC",r:true},{n:15,t:"担忧帮助我理清思路。",d:"PB"},{n:16,t:"我不能让某些想法进入脑海。",d:"CT"},{n:17,t:"我对地点的记忆力不好。",d:"CC",r:true},{n:18,t:"我密切监控自己的思绪。",d:"CS"},{n:19,t:"担忧让我无法清晰地思考。",d:"NC"},{n:20,t:"如果不去控制担忧的想法然后它真的发生了，那就是我的错。",d:"CT"},{n:21,t:"担忧帮助我应对问题。",d:"PB"},{n:22,t:"我对自己的行动缺乏信心。",d:"CC",r:true},{n:23,t:"我经常检视自己的思想。",d:"CS"},{n:24,t:"我的担忧想法会持续下去，无论我怎么阻止。",d:"NC"},{n:25,t:"担忧困扰着我。",d:"NC"},{n:26,t:"我需要控制我的想法。",d:"CT"},{n:27,t:"我对自己的词语记忆力不好。",d:"CC",r:true},{n:28,t:"我经常意识到自己在想什么。",d:"CS"},{n:29,t:"有某些想法我应该感到内疚。",d:"CT"},{n:30,t:"担忧能帮我渡过难关。",d:"PB"}
+    ],
+    norms:{"CC":{m:14,s:5},"PB":{m:18,s:5},"CS":{m:19,s:4},"NC":{m:18,s:6},"CT":{m:16,s:5}},
+    interp:(scores)=>{
+      let t=`<p style="color:#d0d6e0;margin-bottom:12px">MCQ-30 测量你对思维的信念——这些信念直接影响你的情绪调节方式。</p>`;
+      if(scores.NC>24)t+=`<p style="color:#e05555;font-size:14px;margin-top:6px">⚠ 你的'不可控与危险'得分偏高（${scores.NC}/30）。这意味着你倾向于认为担忧是危险且不可控的——这种信念本身是焦虑的核心维持因素。</p>`;
+      if(scores.CT>21)t+=`<p style="color:#d0a050;font-size:14px;margin-top:6px">⚠ 你的'控制思想的需要'得分偏高（${scores.CT}/30）。过度试图压制想法反而会让它们更强烈地反弹（白熊效应）。</p>`;
+      if(scores.PB>23)t+=`<p style="color:#27a644;font-size:14px;margin-top:6px">你的'积极信念'得分偏高（${scores.PB}/30）。你把担忧视为有用的工具——适度的担忧确实有适应性价值，但过度依赖它可能导致慢性焦虑。</p>`;
+      return t;
+    },
+    tips:{
+      "CC":"做'记忆日志'练习：记录每天准确记住的事情，用证据纠正对自己记忆力的负面信念。","PB":"区分'有用担忧'和'无用反刍'：有用担忧导向行动方案，无用反刍只是重复循环。","CS":"高度自我意识是双刃剑——它有助自我调节，但也可能导致过度分析。适度就好。","NC":"练习'观察想法'：把负面想法看作天空中飘过的云，你不需要抓住每一朵。","CT":"尝试接纳而非对抗：告诉自己'有这个想法很正常'，而不是'我不能想这个'。"
+    }
+  }
+};
+
+// Init parentIdx for MAI
+SCALES.mai.parentIdx={"认知知识":["DK","PK","CK"],"认知调节":["PL","IM","MO","DB","EV"]};
+
+// ==================== STATE ====================
+let scale=null, qIdx=0, answers={}, charts={}, lastScores=null, lastScaleId=null;
+
+// ==================== HOME ====================
+function renderHome(){
+  let h='';
+  for(const[id,s]of Object.entries(SCALES)){
+    const saved=localStorage.getItem('psy_'+id);
+    let progress='';
+    if(saved){
+      const d=JSON.parse(saved);
+      const cnt=Object.keys(d.answers||{}).length;
+      if(cnt>0) progress=`<span class=\"text-xs\" style=\"color:#5e6ad2\">📝 ${cnt}/${s.items}</span>`;
+    }
+    h+=`
+    <div class=\"card cursor-pointer\" onclick=\"startScale('${id}')\" style=\"cursor:pointer\">
+      <div class=\"flex justify-between items-start mb-2\">
+        <h3 class=\"text-base font-semibold\" style=\"color:#f7f8f8\">${s.name}</h3>
+        <span class=\"text-xs\" style=\"color:#62666d\">${s.items}题 · ${s.time} ${progress}</span>
+      </div>
+      <p class=\"text-sm mb-3\" style=\"color:#8a8f98\">${s.desc}</p>
+      <div class=\"flex items-center justify-between\">
+        <div class=\"flex gap-1 flex-wrap\">${s.tags.map(t=>`<span class=\"tag\">${t}</span>`).join('')}</div>
+        <span class=\"text-xs\" style=\"color:#5e6ad2\">${s.author}</span>
+      </div>
+    </div>`;
+  }
+  document.getElementById('scales-grid').innerHTML=h;
+}
+
+// ==================== ASSESSMENT ====================
+function startScale(id){
+  scale=SCALES[id]; lastScaleId=id;
+  const saved=localStorage.getItem('psy_'+id);
+  if(saved){
+    const d=JSON.parse(saved);
+    if(Object.keys(d.answers||{}).length>0){
+      showResumeModal(id, d, s=>{
+        answers=s.answers||{}; qIdx=s.qIdx||0;
+        if(qIdx>=scale.items) qIdx=0;
+        document.getElementById('a-title').textContent=scale.name;
+        document.getElementById('a-desc').textContent=scale.desc;
+        showPage('assessment'); renderQ();
+      });
+      return;
+    }
+  }
+  answers={}; qIdx=0;
+  document.getElementById('a-title').textContent=scale.name;
+  document.getElementById('a-desc').textContent=scale.desc;
+  showPage('assessment'); renderQ();
+}
+
+// Resume modal
+function showResumeModal(id, savedData, onResume){
+  const cnt=Object.keys(savedData.answers||{}).length;
+  const overlay=document.createElement('div');
+  overlay.className='modal-overlay';
+  overlay.innerHTML=`
+    <div class=\"modal-box\">
+      <h3>📝 有未完成的测评</h3>
+      <p>你已完成 <b style=\"color:#f7f8f8\">${cnt}</b> / <b>${scale.items}</b> 题（${scale.name}）<br><br>要接着上次的进度继续吗？</p>
+      <div class=\"flex justify-center gap-3\">
+        <button class=\"btn\" id=\"resume-yes\">继续答题</button>
+        <button class=\"btn-ghost\" id=\"resume-no\">重新开始</button>
+        <button class=\"btn-ghost\" id=\"resume-cancel\">返回首页</button>
+      </div>
+    </div>`;
+  document.body.appendChild(overlay);
+  document.getElementById('resume-yes').onclick=()=>{overlay.remove();onResume(savedData)};
+  document.getElementById('resume-no').onclick=()=>{overlay.remove();answers={};qIdx=0;localStorage.removeItem('psy_'+id);document.getElementById('a-title').textContent=scale.name;document.getElementById('a-desc').textContent=scale.desc;showPage('assessment');renderQ()};
+  document.getElementById('resume-cancel').onclick=()=>{overlay.remove()};
+}
+
+function saveProgress(){
+  if(!scale)return;
+  localStorage.setItem('psy_'+lastScaleId, JSON.stringify({answers,qIdx}));
+}
+
+function renderQ(){
+  const q=scale.questions[qIdx];
+  const labels=['','非常不同意','不同意','中立','同意','非常同意'];
+
+  let opts='';
+  for(let v=1;v<=5;v++){
+    const sel=answers[q.n]===v?'sel':'';
+    opts+=`
+      <div class=\"opt-card ${sel}\" onclick=\"pick(${q.n},${v})\">
+        <span class=\"opt-num\">${v}</span>
+        <span class=\"opt-label\">${labels[v]}</span>
+      </div>`;
+  }
+
+  document.getElementById('a-box').innerHTML=`
+    <div>
+      <div class=\"text-xs font-medium mb-3 uppercase tracking-wider\" style=\"color:#62666d\">第 ${qIdx+1} 题 / 共 ${scale.items} 题</div>
+      <h3 class=\"text-base font-medium mb-4\" style=\"color:#f7f8f8\">${q.t}</h3>
+      <div class=\"opt-row\">${opts}</div>
+    </div>`;
+
+  let dots='';
+  for(let i=0;i<scale.items;i++){
+    const qn=scale.questions[i].n;
+    const answered=answers[qn]!==undefined;
+    const current=i===qIdx;
+    dots+=`<div class=\"nav-dot${current?' current':''}${answered?' answered':''}\" onclick=\"jumpToQ(${i})\" title=\"第${i+1}题\"></div>`;
+  }
+  document.getElementById('a-dots').innerHTML=dots;
+
+  const answeredCount=scale.questions.filter(qq=>answers[qq.n]!==undefined).length;
+  document.getElementById('a-bar').style.width=Math.round((answeredCount/scale.items)*100)+'%';
+  document.getElementById('a-prog').textContent=`第 ${qIdx+1} 题 / 共 ${scale.items} 题 · ${answeredCount} 题已答`;
+
+  document.getElementById('a-prev').disabled=qIdx===0;
+  if(qIdx===scale.items-1){
+    document.getElementById('a-next').setAttribute('style','display:none !important');
+    document.getElementById('a-submit').setAttribute('style','display:inline-block !important');
+  }else{
+    document.getElementById('a-next').setAttribute('style','display:inline-block !important');
+    document.getElementById('a-submit').setAttribute('style','display:none !important');
+  }
+}
+
+function pick(n,s){answers[n]=s; saveProgress(); renderQ()}
+function jumpToQ(i){qIdx=i; renderQ()}
+function nextQ(){qIdx++;saveProgress();renderQ()}
+function prevQ(){qIdx--;saveProgress();renderQ()}
+
+// ==================== RESULT ====================
+function submit(){
+  const answered=scale.questions.filter(q=>answers[q.n]).length;
+  if(answered<scale.items){
+    for(let i=0;i<scale.items;i++){
+      if(!answers[scale.questions[i].n]){qIdx=i;renderQ();return}
+    }
+  }
+  const rawScores={};
+  scale.dims.forEach(d=>{rawScores[d.id]=0});
+  scale.questions.forEach(q=>{
+    let score=answers[q.n]||0;
+    if(q.r) score=6-score;
+    rawScores[q.d]+=score;
+  });
+  lastScores=rawScores;
+  localStorage.removeItem('psy_'+lastScaleId);
+  document.getElementById('r-title').textContent=scale.name;
+  document.getElementById('r-desc').textContent=scale.author;
+
+  const parentScores={};
+  scale.parents.forEach(p=>{
+    parentScores[p]=scale.parentIdx[p].reduce((s,d)=>s+rawScores[d],0);
+  });
+  let cards='';
+  for(const[p,score]of Object.entries(parentScores)){
+    const mx=scale.parentMax[p];
+    const pct=Math.round(score/mx*100);
+    cards+=`<div class=\"card p-3\"><div class=\"flex items-center justify-between mb-1\"><span class=\"text-sm font-medium\" style=\"color:#d0d6e0\">${p}</span><span class=\"text-xs\" style=\"color:#8a8f98\">${pct}%</span></div><div class=\"flex items-baseline gap-2 mb-2\"><span class=\"text-xl font-semibold\" style=\"color:#f7f8f8\">${score}</span><span class=\"text-xs\" style=\"color:#62666d\">/ ${mx}</span></div><div class=\"h-1.5 rounded-full\" style=\"background:rgba(255,255,255,0.06)\"><div class=\"h-1.5 rounded-full\" style=\"width:${pct}%;background:#5e6ad2\"></div></div></div>`;
+  }
+  document.getElementById('r-scores').innerHTML=cards;
+
+  if(scale.dims.length>1 && scale.norms){
+    document.getElementById('r-chart-wrap').style.display='';
+    document.getElementById('r-desc-wrap').style.display='';
+    if(charts.radar)charts.radar.destroy();
+    const ctx=document.getElementById('r-chart').getContext('2d');
+    const labels=scale.dims.map(d=>d.label);
+    const yourData=scale.dims.map(d=>rawScores[d.id]);
+    const maxVals=scale.dims.map(d=>{
+      const cnt=scale.questions.filter(q=>q.d===d.id).length;
+      return cnt*5;
+    });
+    const normData=scale.dims.map(d=>scale.norms[d.id]?scale.norms[d.id].m:0);
+    charts.radar=new Chart(ctx,{
+      type:'radar',
+      data:{labels,datasets:[
+        {label:'你',data:yourData,borderColor:'#7170ff',backgroundColor:'rgba(113,112,255,0.1)',borderWidth:2,pointBackgroundColor:'#7170ff'},
+        {label:'常模',data:normData,borderColor:'#62666d',backgroundColor:'rgba(98,102,109,0.05)',borderWidth:1,borderDash:[4,4],pointRadius:0}
+      ]},
+      options:{
+        scales:{r:{min:0,ticks:{color:'#62666d',font:{size:9}},grid:{color:'rgba(255,255,255,0.06)'},pointLabels:{color:'#8a8f98',font:{size:10}}}},
+        plugins:{legend:{labels:{color:'#8a8f98',font:{size:11},usePointStyle:true,padding:16}}}
+      }
+    });
+
+    document.getElementById('r-desc-content').innerHTML=scale.dims.map(d=>{
+      const s=rawScores[d.id],n=scale.norms[d.id];
+      if(!n)return'';
+      const z=(s-n.m)/n.s;
+      const lvl=z>1.5?'优秀':z>0.5?'良好':z>-0.5?'中等':z>-1.5?'偏低':'较低';
+      const color=z>0.5?'#27a644':z>-0.5?'#8a8f98':'#e05555';
+      return `<div class=\"mb-2\"><span class=\"text-sm font-medium\" style=\"color:#d0d6e0\">${d.label}</span> <span style=\"color:${color};font-size:13px\">${lvl}</span> <span class=\"text-xs\" style=\"color:#62666d\">(${s}/MAX · 常模${n.m}±${n.s})</span></div>`;
+    }).join('');
+  }else{
+    document.getElementById('r-chart-wrap').style.display='none';
+    document.getElementById('r-desc-wrap').style.display='none';
+  }
+
+  document.getElementById('r-interp').innerHTML=scale.interp(rawScores,scale.norms);
+
+  if(scale.tips){
+    let recs='<div class=\"space-y-2\">';
+    let weak=false;
+    scale.dims.forEach(d=>{
+      const s=rawScores[d.id]; const n=scale.norms[d.id];
+      if(n&&scale.tips[d.id]&&(s-n.m)/n.s<-0.5){weak=true;recs+=`<div class=\"card p-3\"><h4 class=\"text-sm font-semibold mb-1\" style=\"color:#d0d6e0\">${d.label}</h4><p class=\"text-sm\" style=\"color:#8a8f98\">${scale.tips[d.id]}</p></div>`}
+    });
+    if(!weak&&Object.keys(scale.tips).length>0){
+      const firstKey=Object.keys(scale.tips)[0];
+      recs+=`<div class=\"card p-3\" style=\"border-color:rgba(39,166,68,0.15);background:rgba(39,166,68,0.03)\"><p class=\"text-sm\" style=\"color:#8a8f98\">各项得分均不低于常模平均水平。将你已有的认知和能力优势保持下去。</p></div>`;
+    }
+    recs+='</div>';
+    document.getElementById('r-interp').innerHTML+=`<div style=\"margin-top:16px\"><h4 class=\"text-sm font-medium mb-3\" style=\"color:#62666d\">建议</h4>${recs}</div>`;
+  }
+
+  showPage('result');
+}
+
+function retake(){
+  if(lastScaleId){
+    localStorage.removeItem('psy_'+lastScaleId);
+    startScale(lastScaleId);
+  }
+}
+
+function dl(){
+  if(!lastScores||!scale)return;
+  window.print();
+}
+
+// ==================== NAV ====================
+function showPage(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  window.scrollTo(0,0);
+}
+function goHome(){
+  Object.values(charts).forEach(c=>{if(c)c.destroy()});charts={};
+  renderHome();
+  showPage('home');
+}
+
+renderHome();
+</script>
+</body>
+</html>

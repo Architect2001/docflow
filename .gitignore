@@ -1,0 +1,20 @@
+# 文档数据（含个人简历等敏感内容）
+data/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+.venv/
+venv/
+
+# 大文件
+*.tar.gz
+
+# 系统
+.env
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
